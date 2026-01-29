@@ -246,7 +246,7 @@ pkgs.writeShellScriptBin "pia" ''
 
       # Try to load from credentials file
       local creds_file="''${PIA_CREDENTIALS_FILE:-}"
-      
+
       # Default to /run/secrets/pia if no file specified (common sops-nix/agenix path)
       if [[ -z "$creds_file" ]]; then
         creds_file="/run/secrets/pia"
@@ -258,7 +258,7 @@ pkgs.writeShellScriptBin "pia" ''
         PIA_USER=$(sed -n '1p' "$creds_file" | sed 's/[[:space:]]*$//')
         PIA_PASS=$(sed -n '2p' "$creds_file" | sed 's/[[:space:]]*$//')
         export PIA_USER PIA_PASS
-        
+
         if [[ -n "$PIA_USER" ]] && [[ -n "$PIA_PASS" ]]; then
           return
         fi
@@ -294,12 +294,12 @@ pkgs.writeShellScriptBin "pia" ''
 
       local token
       token=$(echo "$response" | jq -r '.token // empty')
-      
+
       if [[ -z "$token" ]]; then
         echo -e "''${RED}Failed to authenticate. Check your credentials.''${NC}" >&2
         exit 1
       fi
-      
+
       echo -e "''${GREEN}Authentication successful!''${NC}" >&2
       echo "$token"
     }
@@ -312,7 +312,7 @@ pkgs.writeShellScriptBin "pia" ''
       echo -e "''${BLUE}Fetching server list...''${NC}"
       local regions
       regions=$(get_regions)
-      
+
       if [[ ''${#regions} -lt 1000 ]]; then
         echo -e "''${RED}Failed to fetch server list.''${NC}"
         exit 1
@@ -322,7 +322,7 @@ pkgs.writeShellScriptBin "pia" ''
       # Print table header
       printf "''${GREEN}%-25s %-40s %s''${NC}\n" "REGION ID" "NAME" "PORT FORWARD"
       printf "%-25s %-40s %s\n" "-------------------------" "----------------------------------------" "------------"
-      
+
       # Print sorted regions
       echo "$regions" | jq -r '.regions | sort_by(.id)[] | "\(.id)\t\(.name)\t\(.port_forward)"' | \
         while IFS=$'\t' read -r id name pf; do
@@ -338,17 +338,17 @@ pkgs.writeShellScriptBin "pia" ''
     search_regions() {
       local regions
       regions=$(get_regions)
-      
+
       # Format as table for fzf, using tab separator for clean columns
       local header="REGION ID\tNAME\tPORT FORWARD"
       local table
       table=$(echo "$regions" | jq -r '.regions | sort_by(.id)[] | "\(.id)\t\(.name)\t\(if .port_forward then "Yes" else "No" end)"')
-      
+
       # Use fzf with header and column alignment
       selected=$(printf "%s\n%s" "$header" "$table" | \
         column -t -s $'\t' | \
         fzf --header-lines=1 --prompt="Select region: " --ansi)
-      
+
       # Extract region ID (first column)
       echo "$selected" | awk '{print $1}'
     }
@@ -362,10 +362,10 @@ pkgs.writeShellScriptBin "pia" ''
 
       local regions
       regions=$(get_regions)
-      
+
       local region_data
       region_data=$(echo "$regions" | jq -r --arg id "$region_id" '.regions[] | select(.id==$id)')
-      
+
       if [[ -z "$region_data" ]]; then
         echo -e "''${RED}Invalid region: $region_id''${NC}"
         exit 1
@@ -407,7 +407,7 @@ pkgs.writeShellScriptBin "pia" ''
       local dns_server=""
       local post_up=""
       local post_down=""
-      
+
       if [[ "$use_dns" == "true" ]]; then
         dns_server=$(echo "$wg_response" | jq -r '.dns_servers[0]')
         if [[ -n "$dns_server" ]] && [[ "$dns_server" != "null" ]]; then
@@ -436,7 +436,7 @@ $post_down
 [Peer]
 PersistentKeepalive = 25
 PublicKey = $(echo "$wg_response" | jq -r '.server_key')
-AllowedIPs = 0.0.0.0/0
+AllowedIPs = 0.0.0.0/1, 128.0.0.0/2, 192.0.0.0/9, 192.128.0.0/11, 192.160.0.0/13, 192.169.0.0/16, 192.170.0.0/15, 192.172.0.0/14, 192.176.0.0/12, 192.192.0.0/10, 193.0.0.0/8, 194.0.0.0/7, 196.0.0.0/6, 200.0.0.0/5, 208.0.0.0/4, 224.0.0.0/3
 Endpoint = $server_ip:$(echo "$wg_response" | jq -r '.server_port')
 EOF
 
@@ -468,10 +468,10 @@ EOF
 
       local regions
       regions=$(get_regions)
-      
+
       local region_data
       region_data=$(echo "$regions" | jq -r --arg id "$region_id" '.regions[] | select(.id==$id)')
-      
+
       if [[ -z "$region_data" ]]; then
         echo -e "''${RED}Invalid region: $region_id''${NC}"
         exit 1
@@ -540,7 +540,7 @@ DOWNSCRIPT
       else
         ovpn_template="$OVPN_STANDARD"
       fi
-      
+
       cat "$ovpn_template" > "$PIA_DIR/pia.ovpn"
       echo "remote $server_ip $port $protocol" >> "$PIA_DIR/pia.ovpn"
 
@@ -609,7 +609,7 @@ DOWNSCRIPT
 
       local status
       status=$(echo "$pf_response" | jq -r '.status')
-      
+
       if [[ "$status" != "OK" ]]; then
         echo -e "''${RED}Failed to get port forwarding signature.''${NC}"
         echo "$pf_response"
@@ -642,7 +642,7 @@ DOWNSCRIPT
 
     disconnect() {
       echo -e "''${BLUE}Disconnecting VPN...''${NC}"
-      
+
       # Try WireGuard
       if wg-quick down pia 2>/dev/null; then
         echo -e "''${GREEN}WireGuard disconnected.''${NC}"
@@ -664,22 +664,22 @@ DOWNSCRIPT
 
     show_status() {
       local short_mode="''${1:-false}"
-      
+
       # Check WireGuard
       local wg_connected=false
       if ip link show pia &>/dev/null; then
         wg_connected=true
       fi
-      
+
       # Check OpenVPN - first check for tun interface, then PID file
       local ovpn_connected=false
       local pid=""
-      
+
       # Check if tun06 interface exists (OpenVPN's default interface)
       if ip link show tun06 &>/dev/null; then
         ovpn_connected=true
       fi
-      
+
       # Also check PID file
       if [[ -f "$PIA_DIR/pia_pid" ]]; then
         pid=$(cat "$PIA_DIR/pia_pid" 2>/dev/null || echo "")
@@ -689,7 +689,7 @@ DOWNSCRIPT
           pid=""
         fi
       fi
-      
+
       # Short mode for status bars / systray integration
       if [[ "$short_mode" == "true" ]]; then
         if [[ "$wg_connected" == "true" ]]; then
@@ -701,20 +701,20 @@ DOWNSCRIPT
         fi
         return
       fi
-      
+
       # Full status output
       echo -e "''${BLUE}VPN Status:''${NC}"
       echo ""
-      
+
       if [[ "$wg_connected" == "true" ]]; then
         echo -e "''${GREEN}WireGuard (pia): Connected''${NC}"
         wg show pia 2>/dev/null || true
       else
         echo "WireGuard (pia): Not connected"
       fi
-      
+
       echo ""
-      
+
       if [[ "$ovpn_connected" == "true" ]]; then
         if [[ -n "$pid" ]]; then
           echo -e "''${GREEN}OpenVPN (PID $pid): Connected''${NC}"
@@ -797,16 +797,16 @@ DOWNSCRIPT
       connect)
         ensure_root "''${ORIG_ARGS[@]}"
         ensure_credentials
-        
+
         if [[ -z "$REGION" ]]; then
           REGION=$(search_regions)
         fi
-        
+
         if [[ -z "$REGION" ]]; then
           echo -e "''${RED}No region specified.''${NC}"
           exit 1
         fi
-        
+
         if [[ "$PROTOCOL" == "wg" ]] || [[ "$PROTOCOL" == "wireguard" ]]; then
           connect_wireguard "$REGION" "$PORT_FORWARD" "$USE_DNS"
         else
